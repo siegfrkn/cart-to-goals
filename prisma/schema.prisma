@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String           @id @default(cuid())
+  email         String           @unique
+  name          String
+  createdAt     DateTime         @default(now())
+  preferences   UserPreferences?
+  shoppingLists ShoppingList[]
+  vaults        SavingsVault[]
+}
+
+model UserPreferences {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id])
+  dietaryRestrictions  String   @default("[]") // JSON array
+  preferredBrands      String   @default("[]") // JSON array
+  avoidedBrands        String   @default("[]") // JSON array
+  priceFlexibility     Int      @default(3) // 1-5 scale
+  qualityPriority      Int      @default(3) // 1-5 scale
+  organicPreference    Boolean  @default(false)
+}
+
+model Product {
+  id               String              @id @default(cuid())
+  name             String
+  brand            String
+  category         String
+  subcategory      String
+  unitSize         Float
+  unitType         String
+  currentPrice     Float
+  regularPrice     Float
+  pricePerUnit     Float
+  isOrganic        Boolean             @default(false)
+  isGlutenFree     Boolean             @default(false)
+  isVegan          Boolean             @default(false)
+  equivalenceGroup String
+  qualityTier      Int                 @default(2) // 1=budget, 2=mid, 3=premium
+  shoppingItems    ShoppingListItem[]
+  optimizedItems   OptimizedItem[]
+}
+
+model ShoppingList {
+  id             String             @id @default(cuid())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id])
+  name           String
+  createdAt      DateTime           @default(now())
+  status         String             @default("draft") // draft, optimized, completed
+  originalTotal  Float              @default(0)
+  optimizedTotal Float              @default(0)
+  totalSavings   Float              @default(0)
+  items          ShoppingListItem[]
+  optimizedItems OptimizedItem[]
+}
+
+model ShoppingListItem {
+  id             String       @id @default(cuid())
+  shoppingListId String
+  shoppingList   ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product      @relation(fields: [productId], references: [id])
+  quantity       Int          @default(1)
+  price          Float
+}
+
+model OptimizedItem {
+  id                 String       @id @default(cuid())
+  shoppingListId     String
+  shoppingList       ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+  originalProductId  String?
+  suggestedProductId String
+  suggestedProduct   Product      @relation(fields: [suggestedProductId], references: [id])
+  quantity           Int          @default(1)
+  originalPrice      Float
+  newPrice           Float
+  savings            Float
+  reason             String // "substitution", "pack_size", "timing"
+  accepted           Boolean      @default(false)
+}
+
+model SavingsVault {
+  id                String             @id @default(cuid())
+  userId            String
+  user              User               @relation(fields: [userId], references: [id])
+  name              String
+  goalType          String // emergency, education, vacation, home, retirement
+  targetAmount      Float
+  currentAmount     Float              @default(0)
+  allocationPercent Int                @default(0)
+  color             String
+  icon              String
+  linkedProductId   String?
+  transactions      VaultTransaction[]
+  createdAt         DateTime           @default(now())
+}
+
+model VaultTransaction {
+  id          String       @id @default(cuid())
+  vaultId     String
+  vault       SavingsVault @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  amount      Float
+  date        DateTime     @default(now())
+  sourceType  String // shopping_savings, manual
+  description String
+}
+
+model GoalRecommendation {
+  id             String @id @default(cuid())
+  goalType       String
+  productName    String
+  productType    String
+  provider       String
+  description    String
+  benefits       String // JSON array
+  minimumDeposit Float  @default(0)
+  fees           String
+  link           String
+  priority       Int    @default(1)
+}
